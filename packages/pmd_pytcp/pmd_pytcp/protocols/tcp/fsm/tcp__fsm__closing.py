@@ -128,8 +128,11 @@ def fsm__closing__packet(session: TcpSession, packet_rx_md: TcpMetadata) -> None
             packet_rx_md.tcp__ack, session._snd_seq.una, session._snd_seq.max
         ):
             session._process_ack_packet(packet_rx_md)
-            # If our FIN is now acked, enter TIME_WAIT.
-            if ge32(session._snd_seq.una, session._snd_seq.fin):
+            # If our FIN is now acked, enter TIME_WAIT. Only a FIN
+            # that was sent can be acked: CLOSING can be entered
+            # before it left (peer's FIN in the tick between the
+            # ESTABLISHED -> FIN_WAIT_1 transition and our FIN).
+            if session._snd_seq.fin_sent and ge32(session._snd_seq.una, session._snd_seq.fin):
                 session._change_state(FsmState.TIME_WAIT)
                 session._arm_timer("time_wait", tcp__constants.TCP__TIME_WAIT__DELAY_MS)
             return
